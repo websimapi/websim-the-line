@@ -114,8 +114,6 @@ function loop(tNow) {
 requestAnimationFrame(loop);
 
 /* Tuning */
-const baseScroll = 6;   // m/s
-const accelScroll = 0.002; // per meter
 const baseMoveAccel = 40;   // base horizontal acceleration (m/s^2)
 const accelRampRate = 120;  // extra accel gained per second holding (m/s^3)
 const maxHoldAccel = 260;   // cap for total accel (m/s^2)
@@ -123,11 +121,11 @@ const friction = 7;         // damping on player velocity
 const laneShiftSpeed = 6; // slower interpolation toward active lane
 const laneChangeCooldown = 0.35; // seconds between lane changes
 const maxSpeed = 50;       // cap horizontal speed (m/s)
+const camFollowRate = 8;   // how quickly camera centers on the player (1/s)
 
 function update(dt) {
-  // Auto scroll increases with distance
-  const scroll = baseScroll + distance * accelScroll;
-  camera.center += scroll * dt;
+  // Camera follows player; line speed reflects player speed
+  camera.center += (player.x - camera.center) * Math.min(1, camFollowRate * dt);
   genAhead(camera.center + camera.width * 2);
 
   // Controls
@@ -148,12 +146,8 @@ function update(dt) {
   if (laneCooldown <= 0 && axes.y > 0.6) { activeLane = Math.max(0, activeLane - 1); laneCooldown = laneChangeCooldown; }
   else if (laneCooldown <= 0 && axes.y < -0.6) { activeLane = Math.min(lanes - 1, activeLane + 1); laneCooldown = laneChangeCooldown; }
 
-  // Keep player within camera view
-  const half = camera.width * 0.45;
-  player.x = clamp(player.x, camera.center - half, camera.center + half);
-
-  // Score is how far the camera has gone
-  distance = camera.center;
+  // Score is how far the player has moved along the line
+  distance = Math.max(0, player.x);
   scoreEl.textContent = Math.floor(distance).toString();
 
   // Collision: if player's x lies within any danger segment overlapping view
