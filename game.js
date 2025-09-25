@@ -33,6 +33,7 @@ const lanes = 3;
 let activeLane = 1;
 let centerLane = 1;
 let laneCooldown = 0;
+let holdDir = 0, holdTime = 0;
 
 const camera = {
   center: 0,    // world position
@@ -115,10 +116,13 @@ requestAnimationFrame(loop);
 /* Tuning */
 const baseScroll = 6;   // m/s
 const accelScroll = 0.002; // per meter
-const moveSpeed = 22;   // m/s
-const friction = 8;     // damping on player velocity
+const baseMoveAccel = 40;   // base horizontal acceleration (m/s^2)
+const accelRampRate = 120;  // extra accel gained per second holding (m/s^3)
+const maxHoldAccel = 260;   // cap for total accel (m/s^2)
+const friction = 7;         // damping on player velocity
 const laneShiftSpeed = 6; // slower interpolation toward active lane
 const laneChangeCooldown = 0.35; // seconds between lane changes
+const maxSpeed = 50;       // cap horizontal speed (m/s)
 
 function update(dt) {
   // Auto scroll increases with distance
@@ -128,8 +132,14 @@ function update(dt) {
 
   // Controls
   const axes = controls ? controls.getAxes(dt) : { x: 0, y: 0 };
-  player.v += axes.x * moveSpeed * dt;
+  const dir = Math.sign(axes.x), mag = Math.abs(axes.x);
+  if (dir !== 0) {
+    holdTime = (dir === holdDir) ? holdTime + dt : 0; holdDir = dir;
+    const eff = Math.min(baseMoveAccel + accelRampRate * holdTime, maxHoldAccel);
+    player.v += dir * eff * mag * dt;
+  } else { holdTime = 0; holdDir = 0; }
   player.v *= Math.max(0, 1 - friction * dt);
+  player.v = clamp(player.v, -maxSpeed, maxSpeed);
   player.x += player.v * dt;
 
   // Lane switching with cooldown
