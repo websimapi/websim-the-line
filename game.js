@@ -123,10 +123,14 @@ const laneChangeCooldown = 0.35; // seconds between lane changes
 const maxSpeed = 50;       // cap horizontal speed (m/s)
 const camFollowRate = 8;   // how quickly camera centers on the player (1/s)
 const screenAnchor = 0.3;  // fraction of canvas width where the player is drawn (left-biased)
+const lineSpeedBase = 12;  // base forward world speed (m/s)
+const lineSpeedFactor = 0.6; // extra world speed from player's forward velocity
 
 function update(dt) {
-  // Camera follows player; line speed reflects player speed
-  camera.center += (player.x - camera.center) * Math.min(1, camFollowRate * dt);
+  // Camera and world advance: never move backward
+  const forwardBoost = lineSpeedBase + Math.max(0, player.v) * lineSpeedFactor;
+  const delta = player.x - camera.center;
+  camera.center += Math.max(0, delta) * Math.min(1, camFollowRate * dt) + forwardBoost * dt;
   genAhead(camera.center + camera.width * 2);
 
   // Controls
@@ -147,8 +151,8 @@ function update(dt) {
   if (laneCooldown <= 0 && axes.y > 0.6) { activeLane = Math.max(0, activeLane - 1); laneCooldown = laneChangeCooldown; }
   else if (laneCooldown <= 0 && axes.y < -0.6) { activeLane = Math.min(lanes - 1, activeLane + 1); laneCooldown = laneChangeCooldown; }
 
-  // Score is how far the player has moved along the line
-  distance = Math.max(0, player.x);
+  // Score: always increases with world forward speed
+  distance += forwardBoost * dt;
   scoreEl.textContent = Math.floor(distance).toString();
 
   // Collision: if player's x lies within any danger segment overlapping view
