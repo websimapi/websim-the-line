@@ -143,7 +143,13 @@ function update(dt) {
   player.v = clamp(player.v, -maxSpeed, maxSpeed);
   // Advance player by line speed + their own velocity; camera locks to player
   player.x += (forwardBoost + player.v) * dt;
-  camera.center = player.x;
+  // camera.center = player.x;
+  const follow = Math.min(1, camFollowRate * dt);
+  camera.center += (player.x - camera.center) * follow;
+  const ppm = pixelsPerMeter(), cx = canvas.width * screenAnchor, margin = Math.max(12 * dpr, 16);
+  const minCenter = player.x - (margin - cx) / ppm;
+  const maxCenter = player.x - ((canvas.width - margin) - cx) / ppm;
+  camera.center = clamp(camera.center, minCenter, maxCenter);
 
   // Lane switching with cooldown
   laneCooldown = Math.max(0, laneCooldown - dt);
