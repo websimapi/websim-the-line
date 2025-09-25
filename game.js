@@ -32,6 +32,7 @@ let controls = null;
 const lanes = 3;
 let activeLane = 1;
 let centerLane = 1;
+let laneCooldown = 0;
 
 const camera = {
   center: 0,    // world position
@@ -116,6 +117,8 @@ const baseScroll = 6;   // m/s
 const accelScroll = 0.002; // per meter
 const moveSpeed = 22;   // m/s
 const friction = 8;     // damping on player velocity
+const laneShiftSpeed = 6; // slower interpolation toward active lane
+const laneChangeCooldown = 0.35; // seconds between lane changes
 
 function update(dt) {
   // Auto scroll increases with distance
@@ -130,10 +133,10 @@ function update(dt) {
   player.x += player.v * dt;
 
   // Lane switching with cooldown
-  const laneShiftSpeed = 10;
+  laneCooldown = Math.max(0, laneCooldown - dt);
   centerLane += (activeLane - centerLane) * Math.min(1, laneShiftSpeed * dt);
-  if (axes.y > 0.6) activeLane = Math.max(0, activeLane - 1);
-  else if (axes.y < -0.6) activeLane = Math.min(lanes - 1, activeLane + 1);
+  if (laneCooldown <= 0 && axes.y > 0.6) { activeLane = Math.max(0, activeLane - 1); laneCooldown = laneChangeCooldown; }
+  else if (laneCooldown <= 0 && axes.y < -0.6) { activeLane = Math.min(lanes - 1, activeLane + 1); laneCooldown = laneChangeCooldown; }
 
   // Keep player within camera view
   const half = camera.width * 0.45;
