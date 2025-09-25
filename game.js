@@ -122,6 +122,7 @@ const laneShiftSpeed = 6; // slower interpolation toward active lane
 const laneChangeCooldown = 0.35; // seconds between lane changes
 const maxSpeed = 50;       // cap horizontal speed (m/s)
 const camFollowRate = 8;   // how quickly camera centers on the player (1/s)
+const screenAnchor = 0.3;  // fraction of canvas width where the player is drawn (left-biased)
 
 function update(dt) {
   // Camera follows player; line speed reflects player speed
@@ -173,7 +174,7 @@ function render() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const ppm = pixelsPerMeter();
-  const cx = canvas.width / 2;
+  const cx = canvas.width * screenAnchor;
   const cy = canvas.height / 2;
   const gap = Math.min(60 * dpr, canvas.height / 6);
 
