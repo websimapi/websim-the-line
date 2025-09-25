@@ -29,6 +29,9 @@ let tPrev = performance.now();
 let distance = 0; // meters
 let player = { x: 0, v: 0 };
 let controls = null;
+const lanes = 3;
+let activeLane = 1;
+let centerLane = 1;
 
 const camera = {
   center: 0,    // world position
@@ -39,22 +42,22 @@ function pixelsPerMeter() {
 }
 
 /* Track generation: alternating safe and danger segments along the line */
-const dangerSegments = []; // { start, end }
+const dangerSegments = Array.from({ length: lanes }, () => []); // per lane
 let lastGenX = 0;
 function genAhead(toX) {
   while (lastGenX < toX) {
-    // Random safe gap
-    const safeLen = randRange(6, 18);
-    lastGenX += safeLen;
-    // Random danger segment
-    const dangerLen = randRange(4, 12);
-    dangerSegments.push({ start: lastGenX, end: lastGenX + dangerLen });
-    lastGenX += dangerLen;
+    for (let l = 0; l < lanes; l++) {
+      const safeLen = randRange(6, 18);
+      const dangerLen = randRange(4, 12);
+      lastGenX += safeLen;
+      dangerSegments[l].push({ start: lastGenX, end: lastGenX + dangerLen });
+      lastGenX += dangerLen;
+    }
   }
 }
 function resetWorld() {
-  dangerSegments.length = 0;
-  lastGenX = 0;
+  for (let l = 0; l < lanes; l++) dangerSegments[l].length = 0;
+  lastGenX = 0; activeLane = 1; centerLane = 1;
   genAhead(200);
 }
 
@@ -121,11 +124,16 @@ function update(dt) {
   genAhead(camera.center + camera.width * 2);
 
   // Controls
-  const axis = controls ? controls.getAxis(dt) : 0;
-  player.v += axis * moveSpeed * dt;
-  // Friction
+  const axes = controls ? controls.getAxes(dt) : { x: 0, y: 0 };
+  player.v += axes.x * moveSpeed * dt;
   player.v *= Math.max(0, 1 - friction * dt);
   player.x += player.v * dt;
+
+  // Lane switching with cooldown
+  const laneShiftSpeed = 10;
+  centerLane += (activeLane - centerLane) * Math.min(1, laneShiftSpeed * dt);
+  if (axes.y > 0.6) activeLane = Math.max(0, activeLane - 1);
+  else if (axes.y < -0.6) activeLane = Math.min(lanes - 1, activeLane + 1);
 
   // Keep player within camera view
   const half = camera.width * 0.45;
@@ -141,9 +149,9 @@ function update(dt) {
 }
 
 function isInDanger(x) {
-  // Since segments are sorted by generation, we can early exit
-  for (let i = 0; i < dangerSegments.length; i++) {
-    const seg = dangerSegments[i];
+  const segs = dangerSegments[activeLane];
+  for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
     if (seg.end < x) continue;
     if (seg.start > x) break;
     if (x >= seg.start && x <= seg.end) return true;
@@ -160,45 +168,53 @@ function render() {
   const ppm = pixelsPerMeter();
   const cx = canvas.width / 2;
   const cy = canvas.height / 2;
+  const gap = Math.min(60 * dpr, canvas.height / 6);
 
-  // Line
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = Math.max(2, 3 * dpr);
-  ctx.beginPath();
-  ctx.moveTo(0, cy);
-  ctx.lineTo(canvas.width, cy);
-  ctx.stroke();
-
-  // Render danger segments within viewport
-  const viewStart = camera.center - camera.width / 2;
-  const viewEnd = camera.center + camera.width / 2;
-  ctx.lineWidth = Math.max(4, 5 * dpr);
-  ctx.strokeStyle = '#ff3b30';
-  for (let i = 0; i < dangerSegments.length; i++) {
-    const seg = dangerSegments[i];
-    if (seg.end < viewStart) continue;
-    if (seg.start > viewEnd) break;
-    const x1 = cx + (seg.start - camera.center) * ppm;
-    const x2 = cx + (seg.end - camera.center) * ppm;
+  // Draw lanes
+  for (let l = 0; l < lanes; l++) {
+    const ly = cy + (l - centerLane) * gap;
+    ctx.strokeStyle = l === activeLane ? '#000000' : '#00000022';
+    ctx.lineWidth = Math.max(2, 3 * dpr);
     ctx.beginPath();
-    ctx.moveTo(x1, cy);
-    ctx.lineTo(x2, cy);
+    ctx.moveTo(0, ly);
+    ctx.lineTo(canvas.width, ly);
     ctx.stroke();
   }
 
-  // Player dot
+  // Render danger segments for visible lanes
+  const viewStart = camera.center - camera.width / 2;
+  const viewEnd = camera.center + camera.width / 2;
+  ctx.lineWidth = Math.max(4, 5 * dpr);
+  for (let l = 0; l < lanes; l++) {
+    const ly = cy + (l - centerLane) * gap;
+    ctx.strokeStyle = l === activeLane ? '#ff3b30' : '#ff3b3022';
+    const segs = dangerSegments[l];
+    for (let i = 0; i < segs.length; i++) {
+      const seg = segs[i];
+      if (seg.end < viewStart) continue;
+      if (seg.start > viewEnd) break;
+      const x1 = cx + (seg.start - camera.center) * ppm;
+      const x2 = cx + (seg.end - camera.center) * ppm;
+      ctx.beginPath();
+      ctx.moveTo(x1, ly);
+      ctx.lineTo(x2, ly);
+      ctx.stroke();
+    }
+  }
+
+  // Player on active lane
   const px = cx + (player.x - camera.center) * ppm;
+  const py = cy + (activeLane - centerLane) * gap;
   const radius = Math.max(6, 8 * dpr);
   ctx.fillStyle = '#000000';
   ctx.beginPath();
-  ctx.arc(px, cy, radius, 0, Math.PI * 2);
+  ctx.arc(px, py, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle motion trail
+  // Trail
   ctx.globalAlpha = 0.08;
-  ctx.fillStyle = '#000000';
   ctx.beginPath();
-  ctx.arc(px - Math.sign(player.v) * 10, cy, radius * 0.9, 0, Math.PI * 2);
+  ctx.arc(px - Math.sign(player.v) * 10, py, radius * 0.9, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 }
@@ -208,4 +224,3 @@ overlay.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') start();
 });
 /* ...existing code... */
-
