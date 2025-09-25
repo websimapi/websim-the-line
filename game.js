@@ -123,8 +123,8 @@ const laneChangeCooldown = 0.35; // seconds between lane changes
 const maxSpeed = 50;       // cap horizontal speed (m/s)
 const camFollowRate = 8;   // how quickly camera centers on the player (1/s)
 const screenAnchor = 0.3;  // fraction of canvas width where the player is drawn (left-biased)
-const lineSpeedBase = 6;  // base forward world speed (m/s)
-const lineSpeedFactor = 0.6; // extra world speed from player's forward velocity
+const lineSpeedBase = 9;  // base forward world speed (m/s)
+const lineSpeedFactor = 0.9; // extra world speed from player's forward velocity
 
 function update(dt) {
   // Camera/world advance is applied to the player so camera can lock to them

@@ -21,8 +21,8 @@ export class Controls {
         const handler = (evt, data) => {
           const x = data.vector?.x ?? 0;
           const y = data.vector?.y ?? 0;
-          this.#target = Math.max(-1, Math.min(1, x));
-          this.#targetY = Math.max(-1, Math.min(1, -y)); // up is positive
+          this.#target = Math.max(-1, Math.min(1, x * 1.3));
+          this.#targetY = Math.max(-1, Math.min(1, -y * 1.3)); // up is positive
         };
         manager.on('move', handler);
         manager.on('end', () => { this.#target = 0; this.#targetY = 0; });
@@ -55,7 +55,7 @@ export class Controls {
   }
 
   getAxes(dt) {
-    const accel = 6, decay = 8;
+    const accel = 12, decay = 6;
     this.#axis += (this.#target - this.#axis) * Math.min(1, accel * dt);
     this.#axisY += (this.#targetY - this.#axisY) * Math.min(1, accel * dt);
     if (Math.abs(this.#target) < 0.01) this.#axis *= Math.max(0, 1 - decay * dt);
