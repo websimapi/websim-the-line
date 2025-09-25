@@ -123,14 +123,12 @@ const laneChangeCooldown = 0.35; // seconds between lane changes
 const maxSpeed = 50;       // cap horizontal speed (m/s)
 const camFollowRate = 8;   // how quickly camera centers on the player (1/s)
 const screenAnchor = 0.3;  // fraction of canvas width where the player is drawn (left-biased)
-const lineSpeedBase = 12;  // base forward world speed (m/s)
+const lineSpeedBase = 6;  // base forward world speed (m/s)
 const lineSpeedFactor = 0.6; // extra world speed from player's forward velocity
 
 function update(dt) {
-  // Camera and world advance: never move backward
+  // Camera/world advance is applied to the player so camera can lock to them
   const forwardBoost = lineSpeedBase + Math.max(0, player.v) * lineSpeedFactor;
-  const delta = player.x - camera.center;
-  camera.center += Math.max(0, delta) * Math.min(1, camFollowRate * dt) + forwardBoost * dt;
   genAhead(camera.center + camera.width * 2);
 
   // Controls
@@ -143,7 +141,9 @@ function update(dt) {
   } else { holdTime = 0; holdDir = 0; }
   player.v *= Math.max(0, 1 - friction * dt);
   player.v = clamp(player.v, -maxSpeed, maxSpeed);
-  player.x += player.v * dt;
+  // Advance player by line speed + their own velocity; camera locks to player
+  player.x += (forwardBoost + player.v) * dt;
+  camera.center = player.x;
 
   // Lane switching with cooldown
   laneCooldown = Math.max(0, laneCooldown - dt);
